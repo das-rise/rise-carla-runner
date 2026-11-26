@@ -228,7 +228,7 @@ This repository vendors a full mirror of the `PCLA` [repository](https://github.
 - **Agents:** 60 agent/seed combinations are exposed as `--ego_agent` CLI values (e.g. `tfv4_l6_0`, `minddrive_05b`, `simlingo_rirun`). See [src/rirun/PCLA/README.md](src/rirun/PCLA/README.md) for the full list and per-agent notes.
 - **`simlingo_rirun`:** RISE-specific SimLingo agent that requires the `SIMLINGO_CUSTOM_PROMPT` and `SIMLINGO_USER_FLAG` environment variables.
 - **Timestep:** PCLA agents step on every simulation tick and require a fresh frame from every sensor (including the 100 Hz speedometer pseudo-sensor) on each tick. Run them with `--timestep 0.0333333333333333333` (30 Hz); a timestep of `0.01` stalls the speedometer and deadlocks the agent.
-- **Python 3.8 notes:** `flash-attn` is not available for Python 3.8, so the MindDrive/ORION configs fall back to standard attention (`flash_attn=False`). The `lav_*`, `tfv3_*` and `lmdrive_*` agents additionally require `torch-scatter`, which must be installed manually for your torch/CUDA build, e.g. `pip install torch-scatter -f https://data.pyg.org/whl/torch-2.2.0+cu121.html`.
+- **Python 3.8 notes:** `flash-attn` is not available for Python 3.8, so the MindDrive/ORION configs fall back to standard attention (`flash_attn=False`). The `lav_*`, `tfv3_*` and `lmdrive_*` agents additionally require `torch-scatter`, which must be installed manually for your torch/CUDA build, e.g. `pip install torch-scatter -f https://data.pyg.org/whl/torch-2.2.0+cu121.html`. `orion_base` additionally requires `sentencepiece` (used by its Llama tokenizer), e.g. `pip install sentencepiece`.
 
 ## Acknowledgments
 

@@ -1,22 +1,18 @@
 from __future__ import annotations
-from typing import Union, List
 
 import logging
 import random
 import time
+from typing import List, Union
 
 import cv2
 import diskcache
 import jaxtyping as jt
 import laspy
+import lead.common.constants as constants
 import numpy as np
-import numpy.typing as npt
 import torch
 from beartype import beartype
-from numpy.random import default_rng
-from torch.utils.data import Dataset
-
-import lead.common.constants as constants
 from lead.common import common_utils as common_utils
 from lead.common.constants import (
     CarlaImageCroppingType,
@@ -32,6 +28,8 @@ from lead.data_loader.carla_dataset_utils import (
 )
 from lead.data_loader.training_cache import CacheKey, PersistentCache, SensorData
 from lead.training.config_training import TrainingConfig
+from numpy.random import default_rng
+from torch.utils.data import Dataset
 
 LOG = logging.getLogger(__name__)
 
@@ -460,7 +458,7 @@ class CARLAData(Dataset):
         # Merge duplicates target point
         filtered_tp_list = []
         filtered_command_list = []
-        for pt, cmd in zip(next_tp_list, next_command_list, strict=False):
+        for pt, cmd in zip(next_tp_list, next_command_list):
             if (
                 len(next_tp_list) == 2
                 or not filtered_tp_list

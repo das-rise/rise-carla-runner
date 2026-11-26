@@ -1,19 +1,15 @@
-from typing import Optional, Union, Tuple, List
 import io
 import os
 from copy import deepcopy
+from typing import List, Optional, Tuple, Union
 
 import cv2
+import lead.common.common_utils as common_utils
+import lead.common.constants as constants
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
-import wandb
 from beartype import beartype
-from numpy.typing import NDArray
-from PIL import Image, ImageDraw, ImageFont
-
-import lead.common.common_utils as common_utils
-import lead.common.constants as constants
 from lead.common.constants import (
     CARLA_NAVIGATION_COMMAND_STR_MAP,
     RadarLabels,
@@ -27,6 +23,10 @@ from lead.tfv6.center_net_decoder import PredictedBoundingBox
 from lead.tfv6.tfv6 import Prediction
 from lead.training.config_training import TrainingConfig
 from lead.visualization import viz_utils
+from numpy.typing import NDArray
+from PIL import Image, ImageDraw, ImageFont
+
+import wandb
 
 
 class Visualizer:
@@ -39,7 +39,9 @@ class Visualizer:
         self,
         config: TrainingConfig,
         data: dict,
-        prediction: Optional[Union[Union[Prediction, ClosedLoopPrediction], OpenLoopPrediction]],
+        prediction: Optional[
+            Union[Union[Prediction, ClosedLoopPrediction], OpenLoopPrediction]
+        ],
         training: bool = False,
         config_test_time: Optional[ClosedLoopConfig] = None,
         test_time: bool = False,
@@ -206,7 +208,7 @@ class Visualizer:
             y = pts[:, 1]
             v = np.abs(np.nan_to_num(pts[:, 3], nan=0.0))
 
-            for xm, ym, vk in zip(x, y, v, strict=False):
+            for xm, ym, vk in zip(x, y, v):
                 px = int(origin[0] + xm * ppm)
                 py = int(origin[1] + ym * ppm)
 
@@ -244,7 +246,7 @@ class Visualizer:
                         np.nan_to_num(valid_detections[:, 2], nan=0.0),
                     )  # velocity magnitude
 
-                    for xm, ym, vk in zip(x, y, v, strict=False):
+                    for xm, ym, vk in zip(x, y, v):
                         px = int(origin[0] + xm * ppm)
                         py = int(origin[1] + ym * ppm)
 
@@ -284,7 +286,6 @@ class Visualizer:
                     for waypoints, num_wps in zip(
                         valid_waypoints,
                         valid_num_waypoints,
-                        strict=False,
                     ):
                         if num_wps > 0:
                             # Draw waypoints as small circles
@@ -342,7 +343,7 @@ class Visualizer:
                     np.nan_to_num(valid_predictions[:, 2], nan=0.0),
                 )  # velocity magnitude
 
-                for xm, ym, vk in zip(x, y, v, strict=False):
+                for xm, ym, vk in zip(x, y, v):
                     px = int(origin[0] + xm * ppm)
                     py = int(origin[1] + ym * ppm)
 
@@ -850,7 +851,7 @@ class Visualizer:
                     cv2.line(rgb, (img_x1, img_y1), (img_x2, img_y2), color, size)
             else:
                 # Draw points (circles) only for visible points
-                for (x, y), inside in zip(projected_points, inside_image, strict=False):
+                for (x, y), inside in zip(projected_points, inside_image):
                     if inside:
                         # Adjust x coordinate for horizontal concatenation
                         img_x = int(x + x_offset)
@@ -1110,7 +1111,6 @@ class Visualizer:
             for future_box_waypoints, future_box_yaws in zip(
                 vehicles_future_waypoints,
                 vehicle_future_yaws,
-                strict=False,
             ):
                 wps = future_box_waypoints[0]
                 yaws = future_box_yaws[0]
@@ -1594,7 +1594,7 @@ def visualize_feature_maps(
             ax.invert_yaxis()
         elif title == "Radar Input":
             x, y, vel = (img[:, 0], img[:, 1], img[:, 3])
-            for xm, ym, vk in zip(x, y, vel, strict=False):
+            for xm, ym, vk in zip(x, y, vel):
                 color = "red" if vk > 0 else "blue"
                 ax.scatter(xm, ym, c=color, s=abs(vk) * 3 + 2)
             ax.set_xlim(config.min_x_meter, config.max_x_meter)
@@ -1608,7 +1608,7 @@ def visualize_feature_maps(
                 radar_labels[:, RadarLabels.V],
                 radar_labels[:, RadarLabels.VALID],
             )
-            for xm, ym, vk, validk in zip(x, y, v, valid, strict=False):
+            for xm, ym, vk, validk in zip(x, y, v, valid):
                 if validk > 0.5:
                     ax.scatter(xm, ym, c="blue", s=abs(vk) * 3 + 2)
             ax.set_xlim(config.min_x_meter, config.max_x_meter)
@@ -1622,7 +1622,7 @@ def visualize_feature_maps(
                 radar_detection[:, RadarLabels.V],
                 radar_detection[:, RadarLabels.VALID],
             )
-            for xm, ym, vk, validk in zip(x, y, v, valid, strict=False):
+            for xm, ym, vk, validk in zip(x, y, v, valid):
                 if validk > 0.0:  # Implicit sigmoid threshold 0.5
                     ax.scatter(xm, ym, c="blue", s=abs(vk) * 3 + 2)
             ax.set_xlim(config.min_x_meter, config.max_x_meter)

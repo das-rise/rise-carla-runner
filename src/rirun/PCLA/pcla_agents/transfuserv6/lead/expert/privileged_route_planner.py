@@ -3,19 +3,18 @@ This Python script defines a PrivilegedRoutePlanner class for planning and modif
 simulation environment. The class provides functionalities to create a smooth and interpolated route,
 compute distances to traffic lights and stop signs, handle lane changes, and identify leading and trailing vehicles.
 """
-from typing import Optional, Tuple, List
 
 import logging
 import numbers
+from typing import List, Optional, Tuple
 
 import carla
 import numpy as np
 from agents.navigation.local_planner import RoadOption
 from beartype import beartype
+from lead.expert.config_expert import ExpertConfig
 from scipy.interpolate import interp1d
 from scipy.spatial import cKDTree
-
-from lead.expert.config_expert import ExpertConfig
 
 LOG = logging.getLogger(__name__)
 
@@ -912,7 +911,6 @@ class PrivilegedRoutePlanner:
                 list_stop_signs,
                 list_stop_signs_extent,
                 stop_locations,
-                strict=False,
             ):
                 if is_actor_affected_by_stop(wp_list, stop_extent, stop_location):
                     return stop

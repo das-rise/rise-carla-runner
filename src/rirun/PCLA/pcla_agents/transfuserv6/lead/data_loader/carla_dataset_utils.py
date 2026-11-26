@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import logging
 from numbers import Real
+from typing import Dict, List, Tuple
 
 import cv2
 import jaxtyping as jt
 import numpy as np
-import numpy.typing as npt
 from beartype import beartype
-
 from lead.common import common_utils, constants, ransac
 from lead.common.constants import (
     CONSTRUCTION_CONE_BB_SIZE,
@@ -22,7 +21,6 @@ from lead.common.constants import (
 from lead.data_loader.training_cache import SensorData
 from lead.tfv6 import center_net_decoder as g_t
 from lead.training.config_training import TrainingConfig
-from typing import Dict, List, Tuple
 
 LOG = logging.getLogger(__name__)
 
@@ -1465,7 +1463,7 @@ def circle_line_segment_intersection(
             ]
             intersections = [
                 pt
-                for pt, frac in zip(intersections, fraction_along_segment, strict=False)
+                for pt, frac in zip(intersections, fraction_along_segment)
                 if 0 <= frac <= 1
             ]
         # If line is tangent to circle, return just one point (as both intersections have same location)

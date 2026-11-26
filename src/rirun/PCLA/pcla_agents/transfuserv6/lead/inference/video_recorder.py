@@ -1,19 +1,17 @@
 """Video recording and processing utilities for CARLA agent evaluation."""
-from typing import Optional, Union, Dict
 
 import copy
 import logging
 import os
+from typing import Dict, Optional, Union
 
 import carla
 import cv2
 import jaxtyping as jt
 import numpy as np
-import numpy.typing as npt
 import PIL.Image
 import torch
 from beartype import beartype
-
 from lead.common import common_utils
 from lead.inference.config_closed_loop import ClosedLoopConfig
 from lead.training.config_training import TrainingConfig
@@ -326,7 +324,13 @@ class VideoRecorder:
             )
 
             # Draw circles for waypoints
-            for pt, inside in zip(projected_route, points_inside_image, strict=True):
+            # (zip(strict=True) is Python 3.10+; enforce the length match explicitly)
+            if len(projected_route) != len(points_inside_image):
+                raise ValueError(
+                    f"projected_route/points_inside_image length mismatch: "
+                    f"{len(projected_route)} != {len(points_inside_image)}"
+                )
+            for pt, inside in zip(projected_route, points_inside_image):
                 if inside:
                     cv2.circle(
                         img_with_viz,

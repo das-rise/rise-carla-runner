@@ -14,3 +14,4 @@ docker/carla-output/
 scenes/dresden-listdb/
 scenes/roundabout-saro/
 scenes/ekas-landvag/
+src/rirun/PCLA/.config_wrappers/

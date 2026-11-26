@@ -1,15 +1,15 @@
-# Copyright (c) 2025 Testing Automated group (TAU) at 
+# Copyright (c) 2025 Testing Automated group (TAU) at
 # the università della svizzera italiana (USI), Switzerland
 #
 # SPDX-License-Identifier: Apache-2.0
 # Licensed under the Apache License, Version 2.0
 # https://www.apache.org/licenses/LICENSE-2.0
 
+import gc
 import importlib
 import logging
 import os
 import sys
-import gc
 
 # Ensure imports work regardless of caller's working directory
 pcla_dir = os.path.dirname(os.path.abspath(__file__))
@@ -17,28 +17,46 @@ if pcla_dir not in sys.path:
     sys.path.insert(0, pcla_dir)
 
 # Add lmdrive's custom timm (vision_encoder) before anything that might import timm
-lmdrive_vision_encoder = os.path.join(pcla_dir, 'pcla_agents', 'lmdrive', 'vision_encoder')
+lmdrive_vision_encoder = os.path.join(
+    pcla_dir, "pcla_agents", "lmdrive", "vision_encoder"
+)
 if os.path.exists(lmdrive_vision_encoder) and lmdrive_vision_encoder not in sys.path:
     sys.path.insert(0, lmdrive_vision_encoder)
 
 # RISE: make lmdrive's vendored LAVIS importable without a separate install step
-lmdrive_lavis = os.path.join(pcla_dir, 'pcla_agents', 'lmdrive', 'LAVIS')
+lmdrive_lavis = os.path.join(pcla_dir, "pcla_agents", "lmdrive", "LAVIS")
 if os.path.exists(lmdrive_lavis) and lmdrive_lavis not in sys.path:
     sys.path.insert(0, lmdrive_lavis)
 
-import carla
-import traceback
-import torch
-from pcla_functions import (give_path, setup_sensor_attributes, location_to_waypoint, route_maker,
-                            clear_agent_modules)
-from leaderboard_codes.watchdog import Watchdog
-from leaderboard_codes.timer import GameTime
-from leaderboard_codes.route_indexer import RouteIndexer
-from leaderboard_codes.carla_data_provider import CarlaDataProvider
-from leaderboard_codes.route_manipulation import interpolate_trajectory
-from leaderboard_codes.sensor_interface import CallBack, OpenDriveMapReader, SpeedometerReader
+# Agents that call wandb.init (e.g. lbc_lb / wor_lb) crash on the interactive
+# API-key prompt in headless runs. wandb honors WANDB_MODE, so force offline
+# mode (mirrors pcla_functions/test_all_agents.py). Existing values win.
+os.environ.setdefault("WANDB_DISABLED", "true")
+os.environ.setdefault("WANDB_SILENT", "true")
+os.environ.setdefault("WANDB_MODE", "offline")
 
-class PCLA():
+import traceback
+
+import carla
+import torch
+from leaderboard_codes.carla_data_provider import CarlaDataProvider
+from leaderboard_codes.route_indexer import RouteIndexer
+from leaderboard_codes.route_manipulation import interpolate_trajectory
+from leaderboard_codes.sensor_interface import (
+    CallBack,
+    OpenDriveMapReader,
+    SpeedometerReader,
+)
+from leaderboard_codes.timer import GameTime
+from leaderboard_codes.watchdog import Watchdog
+from pcla_functions import (
+    clear_agent_modules,
+    give_path,
+    setup_sensor_attributes,
+)
+
+
+class PCLA:
     def __init__(self, agent, vehicle, route, client):
         self.current_dir = os.path.dirname(os.path.abspath(__file__))
         self.client = None
@@ -50,7 +68,7 @@ class PCLA():
         self.routePath = None
         self._watchdog = None
         self.set(agent, vehicle, route, client)
-    
+
     def set(self, agent, vehicle, route, client):
         self.client = client
         self.world = client.get_world()
@@ -59,7 +77,7 @@ class PCLA():
         # Watchdog guards agent load/build (see setup_agent). Large models (LMDrive,
         # the 7B VLAs) can legitimately take minutes to load cold, so the timeout is
         # env-configurable; default 260s preserves prior behaviour.
-        self._watchdog = Watchdog(int(os.environ.get('PCLA_WATCHDOG_SEC', '260')))
+        self._watchdog = Watchdog(int(os.environ.get("PCLA_WATCHDOG_SEC", "260")))
         CarlaDataProvider.set_client(self.client)
         CarlaDataProvider.set_world(self.world)
         self.setup_agent(agent)
@@ -69,10 +87,12 @@ class PCLA():
     def setup_agent(self, agent):
         GameTime.restart()
         self._watchdog.start()
-        self.agentPath, self.configPath = give_path(agent, self.current_dir, self.routePath)
+        self.agentPath, self.configPath = give_path(
+            agent, self.current_dir, self.routePath
+        )
         # Reload the agent freshly each time to avoid stale imports across agents.
         # Use file-based loading to prevent cross-talk between agents sharing module names (e.g., model.py).
-        module_name = os.path.basename(self.agentPath).split('.')[0]
+        module_name = os.path.basename(self.agentPath).split(".")[0]
         module_dir = os.path.dirname(self.agentPath)
         module_key = f"pcla_dynamic_agent.{module_name}"
 
@@ -96,17 +116,19 @@ class PCLA():
         finally:
             # Restore sys.path
             sys.path = original_sys_path
-        
-        agent_class_name = getattr(module_agent, 'get_entry_point')()
+
+        agent_class_name = getattr(module_agent, "get_entry_point")()
         self.agent_instance = getattr(module_agent, agent_class_name)(self.configPath)
 
         self._watchdog.stop()
 
     def setup_route(self):
-        scenarios = os.path.join(self.current_dir, "leaderboard_codes/no_scenarios.json")
+        scenarios = os.path.join(
+            self.current_dir, "leaderboard_codes/no_scenarios.json"
+        )
         route_indexer = RouteIndexer(self.routePath, scenarios, 1)
         config = route_indexer.next()
-        
+
         gps_route, route = interpolate_trajectory(self.world, config.trajectory)
 
         logging.info(
@@ -116,7 +138,7 @@ class PCLA():
 
         self.agent_instance.set_global_plan(gps_route, route)
 
-        if hasattr(self.agent_instance, '_global_plan'):
+        if hasattr(self.agent_instance, "_global_plan"):
             logging.info(
                 f"Agent global plan after downsampling: "
                 f"{len(self.agent_instance._global_plan)} waypoints"
@@ -127,9 +149,11 @@ class PCLA():
         bp_library = self.world.get_blueprint_library()
         for sensor_spec in self.agent_instance.sensors():
             # Pseudosensors (not spawned)
-            if sensor_spec['type'].startswith('sensor.opendrive_map'):
-                sensor = OpenDriveMapReader(self.vehicle, sensor_spec['reading_frequency'])
-            elif sensor_spec['type'].startswith('sensor.speedometer'):
+            if sensor_spec["type"].startswith("sensor.opendrive_map"):
+                sensor = OpenDriveMapReader(
+                    self.vehicle, sensor_spec["reading_frequency"]
+                )
+            elif sensor_spec["type"].startswith("sensor.speedometer"):
                 # RISE port: 100 Hz (upstream uses 20 Hz). RISE steps the agent
                 # every simulation tick (default timestep 0.01 s), and
                 # SensorInterface.get_data() requires a fresh frame from every
@@ -137,46 +161,61 @@ class PCLA():
                 # emit when GameTime advances past 1/reading_frequency, and
                 # GameTime only advances once per get_action() in RISE, so a
                 # 20 Hz speedometer deadlocks get_data() on the second tick.
-                delta_time = 1/100
+                delta_time = 1 / 100
                 frame_rate = 1 / delta_time
                 sensor = SpeedometerReader(self.vehicle, frame_rate)
             else:
                 # World sensors (spawned actors)
-                bp = bp_library.find(str(sensor_spec['type']))
+                bp = bp_library.find(str(sensor_spec["type"]))
                 bp_setup = setup_sensor_attributes(bp, sensor_spec)
-                sensor_location = carla.Location(x=sensor_spec['x'], y=sensor_spec['y'], z=sensor_spec['z'])
-                if sensor_spec['type'].startswith('sensor.other.gnss'):
+                sensor_location = carla.Location(
+                    x=sensor_spec["x"], y=sensor_spec["y"], z=sensor_spec["z"]
+                )
+                if sensor_spec["type"].startswith("sensor.other.gnss"):
                     sensor_rotation = carla.Rotation()
                 else:
-                    sensor_rotation = carla.Rotation(pitch=sensor_spec['pitch'], roll=sensor_spec['roll'], yaw=sensor_spec['yaw'])
+                    sensor_rotation = carla.Rotation(
+                        pitch=sensor_spec["pitch"],
+                        roll=sensor_spec["roll"],
+                        yaw=sensor_spec["yaw"],
+                    )
 
                 # Create sensor actor
                 sensor_transform = carla.Transform(sensor_location, sensor_rotation)
-                sensor = self.world.spawn_actor(bp_setup, sensor_transform, self.vehicle)
+                sensor = self.world.spawn_actor(
+                    bp_setup, sensor_transform, self.vehicle
+                )
             # Register callback
-            sensor.listen(CallBack(sensor_spec['id'], sensor_spec['type'], sensor, self.agent_instance.sensor_interface))
+            sensor.listen(
+                CallBack(
+                    sensor_spec["id"],
+                    sensor_spec["type"],
+                    sensor,
+                    self.agent_instance.sensor_interface,
+                )
+            )
 
         # Ensure sensors are created in the world
         self.world.tick()
         CarlaDataProvider.register_actor(self.vehicle)
-            
+
     def get_action(self):
         snapshot = self.world.get_snapshot()
         if snapshot:
             timestamp = snapshot.timestamp
         if timestamp:
             GameTime.on_carla_tick(timestamp)
-            return self.agent_instance(vehicle = self.vehicle)
-    
+            return self.agent_instance(vehicle=self.vehicle)
+
     @property
     def route_completed(self):
         """Check if the agent's route planner has reached the last waypoint."""
         agent = self.agent_instance
-        if hasattr(agent, '_route_planner'):
+        if hasattr(agent, "_route_planner"):
             planner = agent._route_planner
             # Lazily capture initial route length on first access
-            if not hasattr(self, '_initial_route_length'):
-                if hasattr(planner, 'route'):
+            if not hasattr(self, "_initial_route_length"):
+                if hasattr(planner, "route"):
                     self._initial_route_length = len(planner.route)
                 else:
                     self._initial_route_length = 0
@@ -185,9 +224,9 @@ class PCLA():
             # start with <= 2 waypoints.
             if self._initial_route_length <= 2:
                 return False
-            if hasattr(planner, 'is_last'):
+            if hasattr(planner, "is_last"):
                 return planner.is_last
-            if hasattr(planner, 'route') and len(planner.route) <= 2:
+            if hasattr(planner, "route") and len(planner.route) <= 2:
                 return True
         return False
 
@@ -202,12 +241,12 @@ class PCLA():
             if self.agent_instance is not None:
                 self.agent_instance.destroy()
                 self.agent_instance = None
-        except Exception as e:
+        except Exception:
             print("\n\033[91mFailed to stop the agent:")
             print(f"\n{traceback.format_exc()}\033[0m")
 
         # Stop and destroy any remaining sensors
-        alive_sensors = self.world.get_actors().filter('*sensor*')
+        alive_sensors = self.world.get_actors().filter("*sensor*")
         for sensor in alive_sensors:
             # We only want to destroy sensors attached to the ego vehicle
             if sensor.parent and sensor.parent.id == self.vehicle.id:
@@ -229,7 +268,7 @@ class PCLA():
         self.configPath = None
         self.routePath = None
         self.world = None
-        
+
         # Release cached CUDA memory between agents to avoid cross-agent OOMs.
         try:
             gc.collect()
@@ -240,4 +279,3 @@ class PCLA():
             pass
 
         CarlaDataProvider.cleanup()
-        

@@ -135,6 +135,8 @@ ignore = ["E501"]
 # PCLA's loader must manipulate sys.path before importing carla/leaderboard
 # modules, so imports-after-code (E402) is intentional there.
 "src/rirun/PCLA/PCLA.py" = ["E402"]
-# Vendored third-party agent code, not held to the repo's lint rules.
-# (F722: ruff mis-parses jaxtyping annotations like jt.Float[np.ndarray, "N 3"].)
-"src/rirun/PCLA/pcla_agents/transfuserv6/**" = ["E402", "E722", "F722"]
+# Vendored third-party code (upstream PCLA agents + Intel leaderboard code),
+# not held to the repo's lint rules. (F722: ruff mis-parses jaxtyping
+# annotations like jt.Float[np.ndarray, "N 3"].)
+"src/rirun/PCLA/pcla_agents/**" = ["E402", "E722", "F722"]
+"src/rirun/PCLA/leaderboard_codes/**" = ["E402", "E722", "F722"]

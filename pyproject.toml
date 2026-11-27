@@ -68,6 +68,9 @@ dependencies = [
   # `cached_download`, removed from huggingface-hub in 0.26.
   "huggingface-hub==0.25.2",
   "wandb==0.21.4",
+  # wandb.Video (lbc/wor agents) requires moviepy; 1.0.3 is the last release
+  # supporting Python 3.8 (2.x needs >=3.9).
+  "moviepy==1.0.3",
   # Transfuser v6 (Lead) / PlanT / PlanT2 typing
   "jaxtyping==0.2.19",  # 0.2.19 is the newest release supporting Python 3.8
   "beartype==0.19.0",
@@ -78,6 +81,11 @@ dependencies = [
   "spconv-cu120==2.3.6",
   # MindDrive / ORION
   "diffusers==0.16.0",
+  # ORION's Llama tokenizer (upstream PCLA/environment.yml pins the same)
+  "sentencepiece==0.2.0",
+  # lav_* / tfv3_* / lmdrive_* (pointpillar/memfuser). Prebuilt PyG wheel:
+  # the URL must track the torch==2.2.0 + cu121 + Python 3.8 pins above.
+  "torch-scatter @ https://data.pyg.org/whl/torch-2.2.0%2Bcu121/torch_scatter-2.1.2%2Bpt22cu121-cp38-cp38-linux_x86_64.whl",
   # LMDrive (LAVIS)
   "ftfy==6.1.1",
   "iopath==0.1.10",

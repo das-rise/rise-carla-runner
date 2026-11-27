@@ -1,18 +1,16 @@
 from __future__ import annotations
-from typing import Optional, Tuple
 
 import io
 import lzma
 import os
 import pickle
 from dataclasses import dataclass
+from typing import Optional, Tuple
 
 import cv2
 import jaxtyping as jt
 import numpy as np
-import numpy.typing as npt
 from beartype import beartype
-
 from lead.common import common_utils
 from lead.training.config_training import TrainingConfig
 
@@ -28,19 +26,23 @@ class SensorData:
     boxes: Optional[jt.Float32[np.ndarray, "num_boxes features"]]
     boxes_waypoints: Optional[jt.Float32[np.ndarray, "num_boxes timesteps 2"]]
     boxes_num_waypoints: Optional[jt.Int32[np.ndarray, " num_boxes"]]
-    bev_occupancy: (
-        Optional[jt.UInt8[np.ndarray, "bev_occupancy_height bev_occupancy_width"]]
-    )
-    bev_3rd_person_image: Optional[jt.UInt8[np.ndarray, "bev_img_height bev_img_width 3"]]
-    radars: (
-        Optional[Tuple[
+    bev_occupancy: Optional[
+        jt.UInt8[np.ndarray, "bev_occupancy_height bev_occupancy_width"]
+    ]
+    bev_3rd_person_image: Optional[
+        jt.UInt8[np.ndarray, "bev_img_height bev_img_width 3"]
+    ]
+    radars: Optional[
+        Tuple[
             jt.Float16[np.ndarray, "num_points_1 4"],
             jt.Float16[np.ndarray, "num_points_2 4"],
             jt.Float16[np.ndarray, "num_points_3 4"],
             jt.Float16[np.ndarray, "num_points_4 4"],
-        ]]
-    )
-    radar_detections: Optional[jt.Float32[np.ndarray, "num_radar_queries radar_features"]]
+        ]
+    ]
+    radar_detections: Optional[
+        jt.Float32[np.ndarray, "num_radar_queries radar_features"]
+    ]
 
     @beartype
     def compress(
@@ -119,35 +121,35 @@ class CompressedSensorData:
     """Compressed version of SensorData for efficient storage."""
 
     image: Optional[bytes]  # JPEG compressed RGB image
-    lidar_bev: (
-        Optional[jt.UInt8[np.ndarray, " lidar_bytes"]]
-    )  # PNG compressed float image
-    semantic: (
-        Optional[jt.UInt8[np.ndarray, " semantic_bytes"]]
-    )  # PNG compressed integer image
-    bev_semantic: (
-        Optional[jt.UInt8[np.ndarray, " bev_semantic_bytes"]]
-    )  # PNG compressed integer image
-    depth: (
-        Optional[jt.UInt8[np.ndarray, " depth_bytes"]]
-    )  # PNG compressed 8-bit encoded depth
+    lidar_bev: Optional[
+        jt.UInt8[np.ndarray, " lidar_bytes"]
+    ]  # PNG compressed float image
+    semantic: Optional[
+        jt.UInt8[np.ndarray, " semantic_bytes"]
+    ]  # PNG compressed integer image
+    bev_semantic: Optional[
+        jt.UInt8[np.ndarray, " bev_semantic_bytes"]
+    ]  # PNG compressed integer image
+    depth: Optional[
+        jt.UInt8[np.ndarray, " depth_bytes"]
+    ]  # PNG compressed 8-bit encoded depth
     bboxes: Optional[jt.Float32[np.ndarray, "num_boxes features"]]  # Uncompressed boxes
-    bboxes_waypoints: (
-        Optional[jt.Float32[np.ndarray, "num_boxes timesteps 2"]]
-    )  # Uncompressed boxes waypoints
-    bboxes_num_waypoints: (
-        Optional[jt.Int32[np.ndarray, " num_boxes"]]
-    )  # Uncompressed boxes num waypoints
-    bev_occupancy: (
-        Optional[jt.UInt8[np.ndarray, " bev_occupancy_bytes"]]
-    )  # PNG compressed integer image
-    bev_3rd_person_image: (
-        Optional[jt.UInt8[np.ndarray, " bev_3rd_person_bytes"]]
-    )  # JPEG compressed BEV image (as numpy array)
+    bboxes_waypoints: Optional[
+        jt.Float32[np.ndarray, "num_boxes timesteps 2"]
+    ]  # Uncompressed boxes waypoints
+    bboxes_num_waypoints: Optional[
+        jt.Int32[np.ndarray, " num_boxes"]
+    ]  # Uncompressed boxes num waypoints
+    bev_occupancy: Optional[
+        jt.UInt8[np.ndarray, " bev_occupancy_bytes"]
+    ]  # PNG compressed integer image
+    bev_3rd_person_image: Optional[
+        jt.UInt8[np.ndarray, " bev_3rd_person_bytes"]
+    ]  # JPEG compressed BEV image (as numpy array)
     radars: Optional[Tuple[bytes, ...]]  # Tuple of compressed radar data
-    radar_detections: (
-        Optional[jt.Float32[np.ndarray, "num_radar_queries radar_features"]]
-    )  # Uncompressed radar detections
+    radar_detections: Optional[
+        jt.Float32[np.ndarray, "num_radar_queries radar_features"]
+    ]  # Uncompressed radar detections
 
     @beartype
     def decompress(self) -> SensorData:
@@ -305,7 +307,9 @@ def compress_float_image(
     )
     if not success:
         raise RuntimeError("Failed to compress float image")
-    return compressed
+    # cv2.imencode returns the encoded buffer as a (N, 1) column vector in
+    # OpenCV 4.2; flatten so the value matches the 1-D "N" annotation below.
+    return compressed.reshape(-1)
 
 
 @beartype
@@ -352,7 +356,9 @@ def compress_integer_image_lossless(
     )
     if not success:
         raise RuntimeError("Failed to compress integer image")
-    return compressed
+    # cv2.imencode returns the encoded buffer as a (N, 1) column vector in
+    # OpenCV 4.2; flatten so the value matches the 1-D "N" annotation below.
+    return compressed.reshape(-1)
 
 
 @beartype

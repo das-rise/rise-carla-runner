@@ -20,14 +20,25 @@ class GlobalConfig:
     brake_ratio = 1.1  # ratio of speed to desired speed at which brake is triggered
     clip_delta = 0.35  # maximum change in speed input to logitudinal controller
 
-    llm_model = 'huggyllama/llama-7b'
-    preception_model = 'memfuser_baseline_e1d3_return_feature'
-    preception_model_ckpt = 'pcla_agents/lmdrive_pretrained/vision-encoder-r50.pth.tar'
-    lmdrive_ckpt = 'pcla_agents/lmdrive_pretrained/llama-7b-checkpoint.pth'
+    llm_model = "huggyllama/llama-7b"
+    preception_model = "memfuser_baseline_e1d3_return_feature"
+    # CWD-independent: resolve the staged weights relative to this config file
+    # (run.py is normally started from the repository root, not the PCLA root).
+    preception_model_ckpt = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        os.pardir,
+        "lmdrive_pretrained",
+        "vision-encoder-r50.pth.tar",
+    )
+    lmdrive_ckpt = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        os.pardir,
+        "lmdrive_pretrained",
+        "llama-7b-checkpoint.pth",
+    )
 
     agent_use_notice = False
     sample_rate = 2
-
 
     def __init__(self, **kwargs):
         for k, v in kwargs.items():

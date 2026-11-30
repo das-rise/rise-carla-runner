@@ -513,13 +513,13 @@ def main() -> None:
             model = VehicleModel.best_match(size)
             blueprint = model.blueprint
             height_m = model.height
-            logging.info(
+            logging.debug(
                 f"Vehicle {vehicle_name}: size {size} m ({vehicle_type}) -> {blueprint}"
             )
         else:
             blueprint = "model3"
             height_m = None
-            logging.warning(
+            logging.debug(
                 f"Vehicle {vehicle_name}: file name does not match "
                 "'vehicle_{vehicle_id}_{vehicle_type}_{size}.csv', "
                 f"using default blueprint '{blueprint}'."

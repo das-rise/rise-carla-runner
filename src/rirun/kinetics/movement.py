@@ -1,16 +1,18 @@
-from rirun.kinetics.stats import Statistic, Average_Distance_True
-from rirun.kinetics.actor import Actor
-from rirun.PCLA.PCLA_agents import PCLA_Agent
+import logging
 import math
 import random as _random_module
 import xml.etree.ElementTree as ET
 from typing import Optional
-import logging
+
 import carla
-from rirun.carla_agents.navigation.controller import VehiclePIDController
+
 from rirun.carla_agents.navigation.behavior_agent import BehaviorAgent
-from rirun.PCLA.PCLA import PCLA
+from rirun.carla_agents.navigation.controller import VehiclePIDController
+from rirun.kinetics.actor import Actor
+from rirun.kinetics.stats import Average_Distance_True, Statistic
 from rirun.kinetics.trajectory import CarlaTrajectoryPoint
+from rirun.PCLA.PCLA import PCLA
+from rirun.PCLA.PCLA_agents import PCLA_Agent
 
 ###
 
@@ -26,9 +28,7 @@ class MovementPolicy:
         """Called once the underlying CARLA actor is spawned."""
         return
 
-    def _validate_statistics(
-        self, deviation_statistics: Optional[Statistic]
-    ) -> None:
+    def _validate_statistics(self, deviation_statistics: Optional[Statistic]) -> None:
         if deviation_statistics is not None and not isinstance(
             deviation_statistics, Average_Distance_True
         ):
@@ -69,9 +69,7 @@ class MovementPolicy:
             self._traversed_trajectory = True
             return None
 
-    def _on_spawned(
-        self, actor: Actor, curr_point: CarlaTrajectoryPoint
-    ) -> None:
+    def _on_spawned(self, actor: Actor, curr_point: CarlaTrajectoryPoint) -> None:
         """Hook called immediately after the actor is spawned during step().
 
         Override to perform post-spawn actions such as applying an initial
@@ -132,7 +130,6 @@ class PIDMovement(MovementPolicy):
         dt: float = 1.0 / 20.0,
         temporal_trigger: float = 0.01,
     ) -> None:
-
         # Setup PID controller parameters, use defaults if not provided
         lateral_default = {"K_P": 1.95, "K_I": 0.05, "K_D": 0.2, "dt": dt}
         longitudinal_default = {"K_P": 1.0, "K_I": 0.05, "K_D": 0, "dt": dt}
@@ -173,8 +170,8 @@ class PIDMovement(MovementPolicy):
         curr_point = actor.get_current_trajectory_point()
 
         while True:
-            dist_to_waypoint = actor.get_actor().get_location().distance(
-                curr_point.transform.location
+            dist_to_waypoint = (
+                actor.get_actor().get_location().distance(curr_point.transform.location)
             )
             if dist_to_waypoint < self.MIN_DIST_TO_WAYPOINT:
                 curr_point = self._advance_or_finish(
@@ -259,17 +256,39 @@ class TeleportMovement(MovementPolicy):
         simulation_time: float,
         deviation_statistics: Optional[Statistic],
     ) -> None:
-        """Move the vehicle to the next trajectory point by teleporting it.
+        """Move the vehicle to the trajectory point matching the current time.
 
-        This method updates the vehicle's transform and optionally its velocity.
-        It uses the trajectory generator to get the next point and advances
-        through the trajectory.
+        The current point is advanced to the latest trajectory point whose
+        time is already due, so the replay follows the trajectory's own
+        timeline: the vehicle holds each point until the next one is due and
+        finishes when the simulation time passes the last point. This
+        decouples the replay speed from the tick rate and the point density
+        (previously one point was consumed per tick, so the replay speed was
+        a byproduct of both and the vehicle finished its trajectory early).
 
         Args:
             actor (Actor): The Vehicle to move.
             simulation_time: The current time in the simulation.
         """
+        # Advance while the next point is due; once the simulation time has
+        # passed the last current point, the trajectory is done.
         curr_point = actor.get_current_trajectory_point()
+        while True:
+            next_point = actor.get_next_trajectory_point()
+            if next_point is None:
+                if simulation_time >= curr_point.time + self._temporal_trigger:
+                    self._advance_or_finish(
+                        actor, simulation_time, deviation_statistics
+                    )
+                    return  # destroyed: do not teleport a dead actor
+                break
+            if simulation_time < next_point.time + self._temporal_trigger:
+                break
+            curr_point = self._advance_or_finish(
+                actor, simulation_time, deviation_statistics
+            )
+            if curr_point is None:
+                return  # defensive: advance with a next point present cannot finish
 
         # Place vehicle exactly at the time-aligned trajectory point.
         actor.get_actor().set_transform(curr_point.transform)
@@ -285,9 +304,6 @@ class TeleportMovement(MovementPolicy):
             deviation_statistics.add(
                 (actor.get_actor().get_transform(), simulation_time)
             )
-
-        self._advance_or_finish(actor, simulation_time, deviation_statistics)
-        
 
 
 class PCLA_Movement(MovementPolicy):
@@ -458,7 +474,9 @@ class BehaviorMovement(MovementPolicy):
         if self._destination is None:
             return None
         location = actor.get_actor().get_location()
-        return math.hypot(location.x - self._destination.x, location.y - self._destination.y)
+        return math.hypot(
+            location.x - self._destination.x, location.y - self._destination.y
+        )
 
     def _apply_stop(self, actor: Actor) -> None:
         actor.get_actor().apply_control(
@@ -494,7 +512,9 @@ class BehaviorMovement(MovementPolicy):
         return True
 
     def _handle_route_done(self, actor: Actor) -> None:
-        logging.info(f"{actor.name}: BehaviorMovement route completed ({self._on_route_done}).")
+        logging.info(
+            f"{actor.name}: BehaviorMovement route completed ({self._on_route_done})."
+        )
         if self._on_route_done == "destroy":
             actor.destroy()
         elif self._on_route_done == "roam":

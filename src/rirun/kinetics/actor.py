@@ -1,4 +1,7 @@
+from typing import Optional
+
 import carla
+
 from rirun.kinetics.trajectory import CarlaTrajectoryPoint
 
 
@@ -37,6 +40,14 @@ class Actor:
 
     def get_current_trajectory_point(self) -> CarlaTrajectoryPoint:
         """Get current trajectory point of this Actor"""
+        raise NotImplementedError
+
+    def has_next_trajectory_point(self) -> bool:
+        """Check if the trajectory has a point after the current one"""
+        raise NotImplementedError
+
+    def get_next_trajectory_point(self) -> Optional[CarlaTrajectoryPoint]:
+        """Get the trajectory point after the current one, or None at the end"""
         raise NotImplementedError
 
     def get_xml_route(self) -> str:

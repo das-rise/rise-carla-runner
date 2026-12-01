@@ -28,6 +28,11 @@ class Trajectory:
         Args:
             bare_route (List[Tuple):   A route passed as a list of (x=easting, y=northing, time s, [heading deg], [speed km/h]) tuples
         """
+        if len(bare_route) == 0:
+            raise ValueError(
+                "Bare route is empty; a trajectory needs at least one point."
+            )
+
         self._x = []
         self._y = []
         self._t = []
@@ -77,6 +82,13 @@ class Trajectory:
             raise ValueError(
                 f"Bare route has invalid number of fields ({num_fields}). Expected 3, 4 or 5."
             )
+
+        for i in range(1, self._len_trajectory):
+            if self._t[i] <= self._t[i - 1]:
+                raise ValueError(
+                    f"Bare route times are not strictly increasing at index {i} "
+                    f"({self._t[i - 1]} -> {self._t[i]})."
+                )
 
     def get_trajectory(self) -> Generator[TrajectoryPoint, None, None]:
         """

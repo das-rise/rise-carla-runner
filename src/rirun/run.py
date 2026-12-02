@@ -1,6 +1,5 @@
 import argparse
 import logging
-import math
 import os
 import random
 import signal
@@ -178,7 +177,11 @@ def parse_arguments():
         "--offset_time",
         type=float,
         default=0.0,
-        help="Time offset in seconds to start the simulation at (default: 0.0).",
+        help="Time offset in seconds to start the simulation at (default: 0.0). "
+        "Trajectory times are interpreted relative to this offset: vehicles whose "
+        "trajectory does not overlap [offset, offset + duration] are not spawned, "
+        "and a vehicle whose trajectory is already running when the simulation "
+        "starts spawns at the point closest to (not after) the offset time.",
     )
     parser.add_argument(
         "--npc_trajectory_offset",
@@ -260,6 +263,13 @@ def parse_arguments():
         type=int,
         default=None,
         help="Random seed for reproducible simulations (affects BehaviorAgent destination sampling).",
+    )
+    parser.add_argument(
+        "--log-level",
+        type=str,
+        choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
+        default="INFO",
+        help="Set the logging level (default: INFO).",
     )
 
     args = parser.parse_args()
@@ -384,9 +394,11 @@ def log_simulation_provenance(
 
 
 def main() -> None:
-    run_start_time = timestamp_now_dataprov()
-
     args = parse_arguments()
+
+    logging.basicConfig(level=getattr(logging, args.log_level))
+
+    run_start_time = timestamp_now_dataprov()
 
     # Seed all random generators for reproducibility
     _seed = args.seed
@@ -492,7 +504,13 @@ def main() -> None:
             "tiled DTT maps stream around them and never destroy them."
         )
     vehicles = []
-    start_vectors = []
+    # The simulation in trajectory-time base: the offset time is the first
+    # adjusted scene time the vehicles are stepped with (before the first
+    # tick), the window end is offset + duration.
+    simulation_window = (
+        args.offset_time,
+        args.offset_time + args.simulation_duration,
+    )
     for trajectory, vehicle_name, trajectory_file in trajectories_list:
         if args.npc_movement == "behavior_agent":
             movement = BehaviorMovement(
@@ -534,18 +552,9 @@ def main() -> None:
             color=color_from_filename(trajectory_file),
             height_m=height_m,
             role_name=npc_role_name,
+            simulation_window=simulation_window,
         )
         vehicles.append(new_vehicle)
-        heading, speed_kmh = (
-            new_vehicle.first_trajectory_point.transform.rotation.yaw,
-            new_vehicle.first_trajectory_point.speed,
-        )
-        heading_radians = math.radians(heading)
-        x = math.cos(heading_radians)
-        y = math.sin(heading_radians)
-        # create speed vector, convert km/h to m/s
-        start_vector = carla.Vector3D(x * speed_kmh / 3.6, y * speed_kmh / 3.6, 0)
-        start_vectors.append(start_vector)
 
     # Prepare ego agent vehicle (optional)
     if args.ego_agent:
@@ -602,7 +611,15 @@ def main() -> None:
         )
         vehicles.extend(behavior_npcs)
 
-    logging.info(f"Vehicle list: {','.join([v.name for v in vehicles])}")
+    _skipped_vehicles = [v.name for v in vehicles if not v.is_active()]
+    _skipped_note = (
+        f"; not spawning (outside simulation window): {', '.join(_skipped_vehicles)}"
+        if _skipped_vehicles
+        else ""
+    )
+    logging.debug(
+        f"Vehicle list: {','.join([v.name for v in vehicles])}{_skipped_note}"
+    )
 
     success = True
     start_ts = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -659,7 +676,7 @@ def main() -> None:
         # before the first tick.
         _spawn_locs = []
         for v in vehicles:
-            if v._destroyed:
+            if v._destroyed or not v.is_active():
                 continue
             _loc = v.first_trajectory_point.transform.location
             _spawn_locs.append((_loc.x, _loc.y, _loc.z))

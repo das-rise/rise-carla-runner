@@ -1,5 +1,5 @@
 import logging
-from typing import NamedTuple, Optional, Union
+from typing import List, NamedTuple, Optional, Tuple, Union
 
 import carla
 
@@ -11,7 +11,7 @@ from rirun.kinetics.movement import (
     TeleportMovement,
 )
 from rirun.kinetics.stats import Average_Distance_True
-from rirun.kinetics.trajectory import Trajectory
+from rirun.kinetics.trajectory import CarlaTrajectoryPoint, Trajectory
 from rirun.kinetics.trajectory_utils import get_first_xml_waypoint
 from rirun.kinetics.vehicle_models import VehicleModel
 
@@ -48,6 +48,7 @@ class Vehicle(Actor):
         role_name: str = "npc",
         color: Optional[carla.Color] = None,
         height_m: Optional[float] = None,
+        simulation_window: Optional[Tuple[float, float]] = None,
     ) -> None:
         """
         Initialize an actor with a specified trajectory, movement policy, and vehicle blueprint.
@@ -84,6 +85,17 @@ class Vehicle(Actor):
                 vehicle on the road when spawning (see `spawn`). Defaults to
                 `None`, in which case a generic mid-size-car height (1.8 m)
                 is assumed.
+            simulation_window (Optional[Tuple[float, float]], optional):
+                The (start, end) of the simulation in the same time base as
+                the trajectory timestamps (i.e. already including the
+                ``--offset_time``). Only meaningful for `Trajectory` inputs.
+                The vehicle is only spawned when its existence interval
+                (first to last trajectory point) overlaps the window. When
+                the window starts mid-trajectory, the vehicle spawns at the
+                point whose time is the latest at or before the window start
+                (but still with a successor point, so it has a future to
+                follow). Defaults to `None`, which always starts at the
+                first trajectory point.
         """
 
         self.name = name
@@ -114,17 +126,24 @@ class Vehicle(Actor):
         if self._blueprint.has_attribute("role_name"):
             self._blueprint.set_attribute("role_name", role_name)
 
+        self._inactive = False
         if isinstance(trajectory, Trajectory):
             assert trajectory._has_headings and trajectory._has_speeds, (
                 f"Trajectory needs headings and speeds; has headings [{trajectory._has_headings}], speeds [{trajectory._has_speeds}]"
             )
-            self._trajectory_generator = trajectory.get_carla_trajectory()
-            self._current_trajectory_point = next(self._trajectory_generator)
-            self.first_trajectory_point = next(self._trajectory_generator)
+            # Materialize the trajectory points once so the starting point
+            # can be chosen (see _initial_point_idx) and the current point
+            # can be tracked by index.
+            self._points: List[CarlaTrajectoryPoint] = list(
+                trajectory.get_carla_trajectory()
+            )
+            self._point_idx = self._initial_point_idx(simulation_window)
+            self.first_trajectory_point = self._points[self._point_idx]
         else:
             self._xml_path = trajectory
             self.first_trajectory_point = get_first_xml_waypoint(self._xml_path)
-            self._current_trajectory_point = self.first_trajectory_point
+            self._points = [self.first_trajectory_point]
+            self._point_idx = 0
 
         # Movement strategy
         if isinstance(movement, MovementPolicy):
@@ -156,15 +175,65 @@ class Vehicle(Actor):
         self._spawned = False
         self._destroyed = False
 
+    def _initial_point_idx(
+        self, simulation_window: Optional[Tuple[float, float]]
+    ) -> int:
+        """Choose the starting point index and whether the vehicle is active.
+
+        Without a simulation window this is always the first point. With a
+        window (start, end) in the time base of the trajectory timestamps:
+
+        - the vehicle is marked inactive when its existence interval
+          (first to last trajectory point) does not overlap the window,
+          i.e. it has already left the scene before the window opens, or it
+          only enters the scene after the window closes;
+        - otherwise it starts at the latest point with
+          ``time <= window_start`` that still has a successor (the vehicle
+          must have a future to follow after spawning); when the window
+          starts at or before the first point, that is the first point.
+        """
+        num_points = len(self._points)
+        if simulation_window is None:
+            return 0
+        window_start, window_end = simulation_window
+        t_first = self._points[0].time
+        t_last = self._points[-1].time
+        if t_last < window_start or t_first > window_end:
+            self._inactive = True
+            logging.debug(
+                f"{self.name}: trajectory only exists between t={t_first} and "
+                f"t={t_last}, outside the simulation window "
+                f"[{window_start}, {window_end}] - will not be spawned."
+            )
+            return 0
+        idx = 0
+        for i in range(num_points - 1):
+            if self._points[i].time <= window_start:
+                idx = i
+            else:
+                break
+        return idx
+
     def step(self, simulation_time: float) -> None:
         """
         Execute one step of the simulation.
         Args:
             simulation_time (float): The current world time
         """
-        if self._destroyed:
+        if self._destroyed or self._inactive:
             return
         self._mover.step(self, simulation_time, self._deviation_statistics)
+
+    def is_active(self) -> bool:
+        """
+        Getter for the _inactive attribute.
+
+        Returns:
+            bool: True if the vehicle will be spawned at all (its trajectory
+            overlaps the simulation window it was created with), False if it
+            only exists outside the window and is skipped entirely.
+        """
+        return not self._inactive
 
     # Small margin above the road surface so the spawn overlap test against
     # the ground mesh does not fire on centimeter-level penetration.
@@ -320,10 +389,27 @@ class Vehicle(Actor):
         return self._actor
 
     def advance_trajectory(self) -> None:
-        self._current_trajectory_point = next(self._trajectory_generator)
+        """
+        Advance to the next trajectory point.
+
+        Raises:
+            StopIteration: When the current point is the last one, i.e. the
+                trajectory has been fully traversed.
+        """
+        self._point_idx += 1
+        if self._point_idx >= len(self._points):
+            raise StopIteration(f"{self.name}: trajectory fully traversed.")
 
     def get_current_trajectory_point(self) -> NamedTuple:
-        return self._current_trajectory_point
+        return self._points[self._point_idx]
+
+    def has_next_trajectory_point(self) -> bool:
+        return self._point_idx + 1 < len(self._points)
+
+    def get_next_trajectory_point(self) -> Optional[CarlaTrajectoryPoint]:
+        if self._point_idx + 1 < len(self._points):
+            return self._points[self._point_idx + 1]
+        return None
 
     def get_xml_route(self) -> str:
         return self._xml_path
@@ -417,6 +503,9 @@ def spawn_behavior_npcs(
         v._world = world
         v._blueprint = bp
         v.first_trajectory_point = dummy_traj_point
+        v._points = [dummy_traj_point]
+        v._point_idx = 0
+        v._inactive = False
         v._mover = mover
         v._spawned = False
         v._destroyed = False

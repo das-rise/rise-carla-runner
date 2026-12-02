@@ -1,4 +1,3 @@
-from typing import Union, Dict, List
 import abc
 import logging
 import lzma
@@ -8,13 +7,16 @@ import pickle
 import random
 import sys
 import typing
-from collections.abc import Generator
+
+# typing.Generator (not collections.abc.Generator): the annotations below are
+# evaluated at def-time on Python 3.8, where collections.abc generics are not
+# subscriptable.
+from typing import Dict, Generator, List, Union
 
 from beartype import beartype
-from tqdm import tqdm
-
 from lead.data_buckets.bucket import Bucket
 from lead.training.config_training import TrainingConfig
+from tqdm import tqdm
 
 LOG = logging.getLogger(__name__)
 

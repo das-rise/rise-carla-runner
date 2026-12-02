@@ -1,20 +1,15 @@
-from typing import Optional, Union, Tuple, List, Dict
 import logging
 import math
 import numbers
 import typing
 from numbers import Real
+from typing import Dict, List, Optional, Tuple, Union
 
 import carla
 import jaxtyping as jt
 import numpy as np
-import numpy.typing as npt
 import torch
-from leaderboard_codes.global_route_planner import GlobalRoutePlanner
 from beartype import beartype
-from scipy.integrate import RK45
-from scipy.optimize import linear_sum_assignment
-
 from lead.common import constants
 from lead.common.constants import (
     SEMANTIC_SEGMENTATION_CONVERTER,
@@ -23,6 +18,9 @@ from lead.common.constants import (
 )
 from lead.common.pid_controller import PIDController
 from lead.expert.config_expert import ExpertConfig
+from leaderboard_codes.global_route_planner import GlobalRoutePlanner
+from scipy.integrate import RK45
+from scipy.optimize import linear_sum_assignment
 
 LOG = logging.getLogger(__name__)
 
@@ -1064,7 +1062,6 @@ def match_unreal_engine_ids_to_carla_bounding_boxes_ids(
     for carla_index, unreal_index in zip(
         matched_carla_indices,
         matched_unreal_indices,
-        strict=False,
     ):
         if cost_matrix[carla_index, unreal_index] < 0:
             map_unreal_id_to_carla_id[int(unreal_instance_ids_list[unreal_index])] = (

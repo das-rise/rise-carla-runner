@@ -4,27 +4,27 @@ import os
 import shutil
 import sys
 import typing
-from pathlib import Path
 from collections import deque
 from copy import deepcopy
+from pathlib import Path
 
 import carla
 import cv2
 import jaxtyping as jt
 import matplotlib
 import numpy as np
-import numpy.typing as npt
 import torch
-from leaderboard_codes.local_planner import RoadOption
 from beartype import beartype
 from leaderboard_codes import autonomous_agent2 as autonomous_agent
-from leaderboard_codes.carla_data_provider import CarlaDataProvider
+from leaderboard_codes.local_planner import RoadOption
 
 # Add parent directory to path to allow imports from sibling packages
 _current_dir = Path(__file__).resolve().parent
 _transfuserv6_dir = _current_dir.parent.parent
 if str(_transfuserv6_dir) not in sys.path:
     sys.path.insert(0, str(_transfuserv6_dir))
+
+from typing import List, Tuple
 
 from lead.common import common_utils
 from lead.common.base_agent import BaseAgent
@@ -44,7 +44,6 @@ from lead.inference.infraction_recorder import InfractionRecorder
 from lead.inference.video_recorder import VideoRecorder
 from lead.training.config_training import TrainingConfig
 from lead.visualization.visualizer import Visualizer
-from typing import List, Tuple
 
 matplotlib.use("Agg")  # non-GUI backend for headless servers
 
@@ -262,12 +261,14 @@ class SensorAgent(BaseAgent, autonomous_agent.AutonomousAgent):
             )
 
         next_target_points = [tp[0].tolist() for tp in planner.route]
-        next_commands = [int(planner.route[i][1].value) for i in range(len(planner.route))]
+        next_commands = [
+            int(planner.route[i][1].value) for i in range(len(planner.route))
+        ]
 
         # Merge duplicate consecutive target points
         filtered_tp_list = []
         filtered_command_list = []
-        for pt, cmd in zip(next_target_points, next_commands, strict=False):
+        for pt, cmd in zip(next_target_points, next_commands):
             if (
                 len(next_target_points) == 2
                 or not filtered_tp_list
@@ -440,7 +441,9 @@ class SensorAgent(BaseAgent, autonomous_agent.AutonomousAgent):
 
     @beartype
     @torch.inference_mode()
-    def run_step(self, input_data: dict, timestamp, vehicle, _=None, __=None) -> carla.VehicleControl:
+    def run_step(
+        self, input_data: dict, timestamp, vehicle, _=None, __=None
+    ) -> carla.VehicleControl:
         self.step += 1
 
         if not self.initialized:

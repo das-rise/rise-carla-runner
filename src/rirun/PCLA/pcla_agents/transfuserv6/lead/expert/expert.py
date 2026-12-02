@@ -1,5 +1,4 @@
 """Driving logic for expert autonomous agent. Meta information is also handled here."""
-from typing import Optional, Union, Tuple, List
 
 import cProfile
 import io
@@ -8,23 +7,23 @@ import numbers
 import pstats
 import time
 import typing
+from typing import List, Optional, Tuple, Union
 
 import carla
+import lead.common.common_utils as common_utils
+import lead.expert.expert_utils as expert_utils
 import matplotlib
 import numpy as np
 from agents.tools.misc import compute_distance, is_within_distance
 from beartype import beartype
-from shapely.geometry import Polygon
-from srunner.scenariomanager.carla_data_provider import CarlaDataProvider
-
-import lead.common.common_utils as common_utils
-import lead.expert.expert_utils as expert_utils
 from lead.common import constants, weathers
 from lead.common.constants import WeatherVisibility
 from lead.common.logging_config import setup_logging
 from lead.common.pid_controller import ExpertLateralPIDController
 from lead.expert.expert_data import ExpertData
 from lead.expert.scenario_sorter import ScenarioSorter
+from shapely.geometry import Polygon
+from srunner.scenariomanager.carla_data_provider import CarlaDataProvider
 
 matplotlib.use("Agg")  # non-GUI backend for headless servers
 
@@ -2187,7 +2186,6 @@ class Expert(ExpertData):
             for pedestrian_bb, pedestrian_id in zip(
                 nearby_walkers,
                 nearby_walkers_ids,
-                strict=False,
             ):
                 if expert_utils.check_obb_intersection(
                     ego_bounding_box,
@@ -2966,10 +2964,15 @@ class Expert(ExpertData):
                 ]
             ).any(),
         )
+        # (zip(strict=True) is Python 3.10+; enforce the length match explicitly)
+        if len(remaining_route) != len(remaining_route_original):
+            raise ValueError(
+                f"remaining_route/remaining_route_original length mismatch: "
+                f"{len(remaining_route)} != {len(remaining_route_original)}"
+            )
         for checkpoint, checkpoint_original in zip(
             remaining_route,
             remaining_route_original,
-            strict=True,
         ):
             dense_route.append(
                 common_utils.inverse_conversion_2d(

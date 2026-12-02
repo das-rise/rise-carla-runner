@@ -30,7 +30,8 @@ RISE-specific deviations from upstream:
 - **Connection robustness:** `leaderboard_codes/sensor_interface.py` raises `MAX_CONNECTION_ATTEMPTS` to 100 and retries queue registration after (re)connection.
 - **CARLA 0.9.15:** RISE pins CARLA 0.9.15; `pcla_functions/gnss_guard.py` is an identity no-op on 0.9.15.
 - **Large binaries are not tracked in git:** pretrained weights are downloaded from the PCLA Hugging Face dataset via `pcla_functions/download_weights.py` and runtime assets (BEV maps, speed limits, town pickles) via `pcla_functions/download_assets.py`; both run automatically during `make install`.
-- **`torch-scatter`** (needed by the `lav_*`, `tfv3_*` and `lmdrive_*` agents) is not installed automatically; install it manually for your torch/CUDA build, e.g. `pip install torch-scatter -f https://data.pyg.org/whl/torch-2.2.0+cu121.html`.
+- **DTT map assets:** `download_assets.py` only covers the original CARLA towns; for RISE digital-twin maps (e.g. `BorasEkasv012`) the speed-limit and BEV-map assets of the `plant*` / `carl*` / `plant2*` agents are generated locally with [`helpers/dtt-map-assets/`](../../../helpers/dtt-map-assets/) against a running CARLA server.
+- **`torch-scatter`** (needed by the `lav_*`, `tfv3_*` and `lmdrive_*` agents) is installed by `make install` from a prebuilt PyG wheel pinned in the root `pyproject.toml`. If the `torch` pin ever changes, update the wheel URL in the same file (pick the matching build from `https://data.pyg.org/whl/`).
 - The `autoware` agent family is vendored but not exposed as a RISE `--ego_agent` value (it requires the ROS 2/Docker bridge described in `pcla_agents/autoware/README.md`).
 
 ## Supported Autonomous Agents

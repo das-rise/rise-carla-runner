@@ -90,7 +90,7 @@ class MovementPolicy:
 
         if not actor.is_spawned():
             if simulation_time >= curr_point.time - self._temporal_trigger:
-                logging.info(
+                logging.debug(
                     f"{actor.name}: trying spawn at sim time {simulation_time}, "
                     f"traj time {curr_point.time}, temporal trigger {self._temporal_trigger}"
                 )

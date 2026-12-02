@@ -200,7 +200,7 @@ class Vehicle(Actor):
         t_last = self._points[-1].time
         if t_last < window_start or t_first > window_end:
             self._inactive = True
-            logging.info(
+            logging.debug(
                 f"{self.name}: trajectory only exists between t={t_first} and "
                 f"t={t_last}, outside the simulation window "
                 f"[{window_start}, {window_end}] - will not be spawned."

@@ -264,6 +264,13 @@ def parse_arguments():
         default=None,
         help="Random seed for reproducible simulations (affects BehaviorAgent destination sampling).",
     )
+    parser.add_argument(
+        "--log-level",
+        type=str,
+        choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
+        default="INFO",
+        help="Set the logging level (default: INFO).",
+    )
 
     args = parser.parse_args()
 
@@ -387,9 +394,11 @@ def log_simulation_provenance(
 
 
 def main() -> None:
-    run_start_time = timestamp_now_dataprov()
-
     args = parse_arguments()
+
+    logging.basicConfig(level=getattr(logging, args.log_level))
+
+    run_start_time = timestamp_now_dataprov()
 
     # Seed all random generators for reproducibility
     _seed = args.seed
@@ -522,7 +531,7 @@ def main() -> None:
             model = VehicleModel.best_match(size)
             blueprint = model.blueprint
             height_m = model.height
-            logging.info(
+            logging.debug(
                 f"Vehicle {vehicle_name}: size {size} m ({vehicle_type}) -> {blueprint}"
             )
         else:
@@ -608,7 +617,9 @@ def main() -> None:
         if _skipped_vehicles
         else ""
     )
-    logging.info(f"Vehicle list: {','.join([v.name for v in vehicles])}{_skipped_note}")
+    logging.debug(
+        f"Vehicle list: {','.join([v.name for v in vehicles])}{_skipped_note}"
+    )
 
     success = True
     start_ts = datetime.now().strftime("%Y%m%d_%H%M%S")

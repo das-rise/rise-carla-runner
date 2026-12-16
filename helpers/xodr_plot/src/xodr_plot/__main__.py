@@ -67,7 +67,8 @@ def build_argparser() -> argparse.ArgumentParser:
         type=str,
         help="Name of the CARLA container to use for route testing "
         "(default: CARLA_CONTAINER env var, then CARLA-0.9.15 — the "
-        "container created by docker/start-carla-docker.sh)",
+        "container created by `bash docker/start-carla-docker.sh`, "
+        "run from the rise-carla-runner project root)",
     )
     return argparser
 

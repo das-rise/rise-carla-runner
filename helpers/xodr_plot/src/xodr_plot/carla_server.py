@@ -257,8 +257,9 @@ class CarlaTestServer:
         if not self._container_exists():
             raise CarlaServerError(
                 f"CARLA container '{self._container_name}' not found — create it "
-                "once with `bash docker/start-carla-docker.sh`, or point at "
-                "another container with --carla-container / CARLA_CONTAINER"
+                "once with `bash docker/start-carla-docker.sh` (run from the "
+                "rise-carla-runner project root), or point at another "
+                "container with --carla-container / CARLA_CONTAINER"
             )
 
         port = self._container_port()
@@ -282,7 +283,8 @@ class CarlaTestServer:
             if started_by_us:
                 self._progress(
                     progress_cb,
-                    f"Starting CARLA container '{self._container_name}' "
+                    f"Starting your stopped CARLA container "
+                    f"'{self._container_name}' with `docker start` "
                     f"(port {port})…{attempt_note}",
                 )
                 result = subprocess.run(

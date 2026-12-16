@@ -386,7 +386,9 @@ class RouteEditor:
         self._test_running = True
         self.btn_test.set_active(False)
         self._clear_test_overlay()
-        self._update_status("Testing route… (starting container on first test)")
+        self._update_status(
+            "Testing route… (connecting to the CARLA container on first test)"
+        )
         self._test_thread = threading.Thread(target=self._test_worker, daemon=True)
         self._test_thread.start()
 

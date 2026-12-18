@@ -65,9 +65,10 @@ def build_argparser() -> argparse.ArgumentParser:
     argparser.add_argument(
         "--store-resulting-route-image",
         action="store_true",
-        help="With --test-route: also save the tested route as a PNG "
-        "(red route line, no map, transparent background) next to the "
-        "route file — same base name with a .png extension",
+        help="With --test-route: also save the route traced by the route "
+        "planner from the input waypoints as a PNG (red route line, no "
+        "map, transparent background) next to the route file — same base "
+        "name with a .png extension",
     )
     argparser.add_argument(
         "--carla-container",
@@ -173,9 +174,9 @@ def run_headless_test(
     if store_image:
         image_path = os.path.splitext(route_xml)[0] + ".png"
         try:
-            from .route_image import save_route_image
+            from .route_image import save_planned_route_image
 
-            save_route_image(route, image_path)
+            save_planned_route_image(result, route, image_path)
             print(f"Stored route image: {image_path}")
         except Exception as e:
             # Saving the image is a secondary output: never change the

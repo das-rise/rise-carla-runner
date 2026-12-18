@@ -63,6 +63,13 @@ def build_argparser() -> argparse.ArgumentParser:
         "(0 = all segments routable, 1 = failure)",
     )
     argparser.add_argument(
+        "--store-resulting-route-image",
+        action="store_true",
+        help="With --test-route: also save the tested route as a PNG "
+        "(red route line, no map, transparent background) next to the "
+        "route file — same base name with a .png extension",
+    )
+    argparser.add_argument(
         "--carla-container",
         type=str,
         help="Name of the CARLA container to use for route testing "
@@ -119,7 +126,10 @@ def build_map_data(filepath: str, args):
 
 
 def run_headless_test(
-    filepath: str, route_xml: str, carla_container: Optional[str]
+    filepath: str,
+    route_xml: str,
+    carla_container: Optional[str],
+    store_image: bool = False,
 ) -> None:
     """Test a route XML against the CARLA container; exit 0/1."""
     try:
@@ -160,6 +170,18 @@ def run_headless_test(
     finally:
         server.teardown()
 
+    if store_image:
+        image_path = os.path.splitext(route_xml)[0] + ".png"
+        try:
+            from .route_image import save_route_image
+
+            save_route_image(route, image_path)
+            print(f"Stored route image: {image_path}")
+        except Exception as e:
+            # Saving the image is a secondary output: never change the
+            # route test's exit code because of it.
+            print(f"Warning: could not store route image — {e}", file=sys.stderr)
+
     for line in result.summary_lines():
         print(line)
     sys.exit(0 if result.ok else 1)
@@ -176,7 +198,12 @@ def main() -> None:
         print("Warning: file does not have a .xodr extension — proceeding anyway.")
 
     if args.test_route:
-        run_headless_test(filepath, args.test_route, args.carla_container)
+        run_headless_test(
+            filepath,
+            args.test_route,
+            args.carla_container,
+            store_image=args.store_resulting_route_image,
+        )
         return
 
     route_string = None

@@ -122,6 +122,10 @@ xodr-plot path/to/map.xodr --test-route route.xml
 # per-segment report on stdout; exit code 0 = all segments routable, 1 = failure
 ```
 
+Add `--store-resulting-route-image` to also save the tested route as a PNG
+(red route line, no map, transparent background) next to the route file —
+e.g. `route.xml` → `route.png`.
+
 ## Map legend
 
 | Colour | Lane type |
